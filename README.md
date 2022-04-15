@@ -54,7 +54,3 @@ install & manage versions.
 Contributions of any kind welcome! See the [contributing guide](contributing.md).
 
 [Thanks goes to these contributors](https://github.com/the-cashman/asdf-hadolint/graphs/contributors)!
-
-# License
-
-See [LICENSE](LICENSE) © [the-cashman](https://github.com/the-cashman/)
