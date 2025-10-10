@@ -33,6 +33,19 @@ list_all_versions() {
   list_github_tags
 }
 
+semver_compare() {
+  # returns 0 if $1 >= $2
+  # returns 1 if $1 < $2
+  local v1 v2
+  v1=(${1//./ })
+  v2=(${2//./ })
+  for i in 0 1 2; do
+    if ((v1[i] > v2[i])); then return 0; fi
+    if ((v1[i] < v2[i])); then return 1; fi
+  done
+  return 0
+}
+
 download_release() {
   local version filename uname_s uname_m os arch url
   version="$1"
@@ -42,7 +55,13 @@ download_release() {
   uname_m="$(uname -m)"
 
   case "$uname_s" in
-    Darwin) os="Darwin" ;;
+    Darwin)
+      if semver_compare "$version" "2.13.1"; then
+        os="macos"
+      else
+        os="Darwin"
+      fi
+      ;;
     Linux) os="Linux" ;;
     *) fail "OS not supported: $uname_s" ;;
   esac

@@ -33,3 +33,15 @@ jobs:
 
       - name: Run shfmt
         run: scripts/shfmt.bash
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      - name: Install asdf dependencies
+        uses: asdf-vm/actions/install@v1
+
+      - name: Run bats tests
+        run: bats lib

@@ -1,2 +1,3 @@
 shellcheck 0.8.0
 shfmt 3.4.3
+bats 1.12.0
