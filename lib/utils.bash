@@ -33,6 +33,46 @@ list_all_versions() {
   list_github_tags
 }
 
+# The first release naming assets `hadolint-<lowercase os>-<arch>` (e.g. hadolint-macos-arm64). Everything before
+# it names them `hadolint-<Capitalized os>-<arch>` (e.g. hadolint-Darwin-x86_64), and ships no macOS arm64 build
+# at all. v2.13.0 published no assets, so the boundary is v2.13.1.
+LOWERCASE_ASSETS_SINCE="2.13.1"
+
+# True when $1 is at least $2, comparing as dotted version numbers rather than strings, so 2.9.0 sorts below 2.13.1.
+version_at_least() {
+  [ "$(printf '%s\n%s\n' "$2" "$1" | sort_versions | head -n1)" = "$2" ]
+}
+
+# Verifies $1 against the `.sha256` asset published alongside it. Skipped, with a warning rather than a failure,
+# for a release predating those files or on a host with no sha256 tool: an unverified install is what this plugin
+# did for every version before, so refusing one here would break installs that used to work.
+verify_checksum() {
+  local filename="$1" url="$2" expected actual sum_file
+  sum_file="$(mktemp)"
+
+  if ! curl "${curl_opts[@]}" -o "$sum_file" "${url}.sha256" 2>/dev/null; then
+    echo "* No published checksum for this release; skipping verification."
+    rm -f "$sum_file"
+    return 0
+  fi
+
+  # The published file is `<sha256>  <asset name>`; take the digest alone.
+  expected="$(cut -d' ' -f1 <"$sum_file")"
+  rm -f "$sum_file"
+
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$filename" | cut -d' ' -f1)"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$filename" | cut -d' ' -f1)"
+  else
+    echo "* Neither sha256sum nor shasum found; skipping verification."
+    return 0
+  fi
+
+  [ "$actual" = "$expected" ] || fail "Checksum mismatch for $url\n  expected $expected\n  actual   $actual"
+  echo "* Checksum verified."
+}
+
 download_release() {
   local version filename uname_s uname_m os arch url
   version="$1"
@@ -55,9 +95,12 @@ download_release() {
     *) fail "Architecture not supported: $uname_m" ;;
   esac
 
-  # Ugly hack until native M1 arm64 binaries are avaliable for Darwin from hadolint
-  # M1 chips can still run x86_64 binaries fine via Rosetta 2 in the meantime
-  if [[ $os == "Darwin" ]]; then
+  if version_at_least "$version" "$LOWERCASE_ASSETS_SINCE"; then
+    os="$(echo "$os" | tr '[:upper:]' '[:lower:]')"
+    [[ $os == "darwin" ]] && os="macos"
+  elif [[ $os == "Darwin" ]]; then
+    # No macOS arm64 build exists this far back, so an Apple Silicon host takes the x86_64 one and needs Rosetta 2
+    # to run it. Prefer $LOWERCASE_ASSETS_SINCE or newer there.
     arch="x86_64"
   fi
 
@@ -65,6 +108,7 @@ download_release() {
 
   echo "* Downloading $TOOL_NAME release $version..."
   curl "${curl_opts[@]}" -o "$filename" -C - "$url" || fail "Could not download $url"
+  verify_checksum "$filename" "$url"
 }
 
 install_version() {
