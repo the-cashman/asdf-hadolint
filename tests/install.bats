@@ -26,6 +26,19 @@ downloaded() {
   [ ! -e "$ASDF_INSTALL_PATH" ]
 }
 
+@test "install explains why macOS doesn't run the builds from 1.2.3 to 2.12.0" {
+  export FAKE_OS=Darwin FAKE_ARCH=arm64
+  downloaded 'kill -KILL $$'
+  for version in 1.2.3 2.12.0; do
+    ASDF_INSTALL_VERSION="$version" plugin install
+    fails_with "macOS stopped upstream's build of hadolint $version (exit status 137)"
+  done
+  for version in 1.2.2 2.12.1-beta 2.18.0; do
+    ASDF_INSTALL_VERSION="$version" plugin install
+    fails_with "doesn't run on this machine (exit status 137)"
+  done
+}
+
 @test "install fails without a download" {
   ASDF_INSTALL_VERSION=2.18.0 plugin install
   fails_with "There is no downloaded hadolint"

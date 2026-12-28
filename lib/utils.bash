@@ -257,6 +257,10 @@ install_version() {
   output="$("$executable" --help 2>&1 < /dev/null)" || status=$?
   if [ "$status" -ne 0 ]; then
     [ -z "$output" ] || printf '%s\n' "$output" >&2
+    if [ "$(uname -s)" = Darwin ] && version_at_least "$version" 1.2.3 &&
+      ! version_at_least "$version" 2.12.1; then
+      fail "macOS stopped upstream's build of $TOOL_NAME $version (exit status $status). Recent macOS versions do that to most builds from 1.2.3 to 2.12.0, because they are packed with UPX. Use 2.13.1 or newer."
+    fi
     fail "Upstream's build of $TOOL_NAME $version doesn't run on this machine (exit status $status)"
   fi
 
