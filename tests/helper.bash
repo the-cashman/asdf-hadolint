@@ -55,6 +55,11 @@ succeeds() {
 # fails_with <text>: the script failed and explained it on stderr.
 fails_with() {
   [ "$status" -ne 0 ] || show_result
+  warns "$1"
+}
+
+# warns <text>: the script printed this on stderr.
+warns() {
   case "$stderr" in
     *"$1"*) ;;
     *) show_result ;;

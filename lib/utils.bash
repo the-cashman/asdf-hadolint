@@ -207,7 +207,7 @@ choose_asset() {
     "macos arm64")
       rosetta_works ||
         fail "$TOOL_NAME $version has no build for Apple Silicon, and Rosetta 2, which could run the Intel build, isn't installed. Use 2.13.1 or newer, or run: softwareupdate --install-rosetta"
-      info "$TOOL_NAME $version has no build for Apple Silicon. Using the Intel build, which runs in Rosetta 2."
+      info "$TOOL_NAME $version has no build for Apple Silicon. Using the Intel build, with Rosetta 2."
       ASSET="$(asset_name "$version" macos x86_64)"
       ;;
     "macos x86_64")
@@ -293,20 +293,21 @@ install_version() {
 
   # Don't use --version here: 1.1 doesn't have it, and some versions print the wrong number.
   output="$("$executable" --help 2>&1 < /dev/null)" || status=$?
-  if [ "$status" -ne 0 ]; then
+  # From 128 on, a signal ended it. macOS does that to most builds from 1.2.3 to 2.12.0. Install them
+  # anyway: a .tool-versions with one of them must not fail on a Mac that doesn't need hadolint.
+  if [ "$status" -ge 128 ] && [ "$(uname -s)" = Darwin ] &&
+    version_at_least "$version" 1.2.3 && ! version_at_least "$version" 2.12.1; then
+    info "WARNING: $TOOL_NAME $version will not run on this Mac. macOS stops most of upstream's builds from 1.2.3 to 2.12.0, because they are packed with UPX. Installing it anyway. To run $TOOL_NAME here, use 2.13.1 or newer." >&2
+  elif [ "$status" -ne 0 ]; then
     [ -z "$output" ] || printf '%s\n' "$output" >&2
-    # From 128 on, a signal ended it.
-    if [ "$status" -ge 128 ] && [ "$(uname -s)" = Darwin ] &&
-      version_at_least "$version" 1.2.3 && ! version_at_least "$version" 2.12.1; then
-      fail "macOS stopped upstream's build of $TOOL_NAME $version (exit status $status). Recent macOS versions do that to most builds from 1.2.3 to 2.12.0, because they are packed with UPX. Use 2.13.1 or newer."
-    fi
     fail "Upstream's build of $TOOL_NAME $version doesn't run on this machine (exit status $status)"
+  else
+    # bash runs a file that isn't an executable as a script, and that can end with status 0.
+    case "$output" in
+      *"Usage: $TOOL_NAME"*) ;;
+      *) fail "The downloaded file isn't $TOOL_NAME" ;;
+    esac
   fi
-  # bash runs a file that isn't an executable as a script, and that can end with status 0.
-  case "$output" in
-    *"Usage: $TOOL_NAME"*) ;;
-    *) fail "The downloaded file isn't $TOOL_NAME" ;;
-  esac
 
   if ! mkdir -p "$bin_dir" || ! cp "$executable" "$bin_dir/$TOOL_NAME"; then
     rm -f "$bin_dir/$TOOL_NAME" || true

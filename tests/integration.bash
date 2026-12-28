@@ -4,6 +4,7 @@
 # Usage: tests/integration.bash <version>...
 #   latest    whatever "asdf latest" prints
 #   !1.2.3    a version that has to be refused on this machine
+#   %1.2.3    a version that has to be installed with a warning, and doesn't run on this machine
 #
 # Tests the plugin as of the current commit, in a temporary asdf data directory.
 
@@ -44,13 +45,19 @@ for version in "$@"; do
     continue
   fi
 
-  if [ "$version" = latest ]; then
+  runs=yes
+  if [ "${version#%}" != "$version" ]; then
+    version="${version#%}"
+    runs=no
+  elif [ "$version" = latest ]; then
     version="$(asdf latest hadolint)"
   fi
-  if ! asdf install hadolint "$version"; then
+  if ! asdf install hadolint "$version" > output 2>&1; then
+    cat output
     failure "$version could not be installed"
     continue
   fi
+  cat output
   executable="$ASDF_DATA_DIR/installs/hadolint/$version/bin/hadolint"
   kind="$(file -b "$executable")"
   printf '%s\n' "$kind"
@@ -61,11 +68,19 @@ for version in "$@"; do
     esac
   fi
 
-  # hadolint exits with 1 when it has something to report.
-  findings="$(ASDF_HADOLINT_VERSION="$version" hadolint Dockerfile 2>&1)" || true
-  case "$findings" in
-    *DL3006*) ;;
-    *) failure "$version doesn't lint: $findings" ;;
+  # hadolint exits with 1 when it has something to report, and with 128 or more when it is stopped.
+  status=0
+  findings="$(ASDF_HADOLINT_VERSION="$version" hadolint Dockerfile 2>&1)" || status=$?
+  printf 'exit status %s\n' "$status"
+  case "$runs $findings" in
+    yes*DL3006*) ;;
+    yes*) failure "$version doesn't lint: $findings" ;;
+    *) [ "$status" -ge 128 ] || failure "$version runs, but shouldn't" ;;
+  esac
+  case "$runs $(cat output)" in
+    yes*WARNING*) failure "$version was installed with a warning" ;;
+    yes* | no*WARNING*) ;;
+    *) failure "$version was installed without a warning" ;;
   esac
 
   asdf uninstall hadolint "$version"

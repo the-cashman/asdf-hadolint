@@ -38,22 +38,32 @@ downloaded() {
   done
 }
 
-@test "install explains why macOS doesn't run the builds from 1.2.3 to 2.12.0" {
+@test "install only warns about the builds that macOS is known to stop" {
   export FAKE_OS=Darwin FAKE_ARCH=arm64
   for version in 1.2.3 2.12.0; do
-    downloaded 'kill -KILL $$'
+    rm -rf "$ASDF_INSTALL_PATH"
+    downloaded 'kill -SEGV $$'
     ASDF_INSTALL_VERSION="$version" plugin install
-    fails_with "macOS stopped upstream's build of hadolint $version (exit status 137)"
+    succeeds
+    warns "WARNING: hadolint $version will not run on this Mac"
+    [ -x "$ASDF_INSTALL_PATH/bin/hadolint" ]
   done
-  for version in 1.2.2 2.12.1-beta 2.18.0; do
-    downloaded 'kill -KILL $$'
-    ASDF_INSTALL_VERSION="$version" plugin install
-    fails_with "doesn't run on this machine (exit status 137)"
-  done
-  # Without a signal, it is something else.
-  downloaded 'exit 126'
-  ASDF_INSTALL_VERSION=2.12.0 plugin install
-  fails_with "doesn't run on this machine (exit status 126)"
+}
+
+# refuses <system> <version> <shell command> <its exit status>
+refuses() {
+  downloaded "$3"
+  FAKE_OS="$1" ASDF_INSTALL_VERSION="$2" plugin install
+  fails_with "doesn't run on this machine (exit status $4)"
+  [ ! -e "$ASDF_INSTALL_PATH" ]
+}
+
+@test "install fails when anything else doesn't run" {
+  refuses Darwin 1.2.2 'kill -KILL $$' 137
+  refuses Darwin 2.12.1-beta 'kill -KILL $$' 137
+  refuses Darwin 2.18.0 'kill -KILL $$' 137
+  refuses Darwin 2.12.0 'exit 126' 126
+  refuses Linux 2.12.0 'kill -KILL $$' 137
 }
 
 @test "install fails without a download" {

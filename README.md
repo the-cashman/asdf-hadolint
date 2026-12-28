@@ -44,8 +44,9 @@ offer all versions, also the ones that don't run there.
 The gaps are in what upstream published:
 
 - macOS stops most of the builds from 1.2.3 to 2.12.0 as soon as they start, because they are packed
-  with UPX. This was tested on macOS 15, 26 and 27. The plugin runs each build before installing it,
-  so an older macOS that does run them can still use them.
+  with UPX. This was tested on macOS 15, 26 and 27. The plugin installs them with a warning, so
+  `asdf install` still works on a Mac when a `.tool-versions` file for other machines has one of them.
+  To run hadolint on a Mac, use 2.13.1 or newer.
 - The Intel build of 2.15.0 is really the one for Apple Silicon.
 - Since 2.15.0, upstream's macOS builds are made for macOS 15 or newer. In 2.13.1 and 2.14.0 it was
   macOS 14 for Apple Silicon and macOS 13 for Intel. macOS 14 and older weren't tested.
@@ -70,7 +71,8 @@ release.
 - **A pre-release isn't listed**: the plugin leaves out pre-releases that are newer than the latest
   release. You can still install one by its number.
 - **`Assertion ... failed` with 1.2.3 to 1.7.0 on Linux**: these builds crash with some locales of
-  current distributions. Set `LC_ALL=C`, or use a newer version.
+  current distributions. Use a newer version, or set `LC_ALL=C`, which helps except with 1.2.3 and 1.2.4
+  on Debian and Ubuntu.
 
 The plugin doesn't use GitHub's API, so it has no rate limit and needs no token.
 
