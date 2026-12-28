@@ -1,6 +1,6 @@
 <div align="center">
 
-# asdf-hadolint [![Build](https://github.com/devlincashman/asdf-hadolint/actions/workflows/build.yml/badge.svg)](https://github.com/devlincashman/asdf-hadolint/actions/workflows/build.yml) [![Lint](https://github.com/devlincashman/asdf-hadolint/actions/workflows/lint.yml/badge.svg)](https://github.com/devlincashman/asdf-hadolint/actions/workflows/lint.yml)
+# asdf-hadolint [![Build](https://github.com/the-cashman/asdf-hadolint/actions/workflows/build.yml/badge.svg)](https://github.com/the-cashman/asdf-hadolint/actions/workflows/build.yml) [![Lint](https://github.com/the-cashman/asdf-hadolint/actions/workflows/lint.yml/badge.svg)](https://github.com/the-cashman/asdf-hadolint/actions/workflows/lint.yml)
 
 
 [hadolint](https://github.com/hadolint/hadolint) plugin for the [asdf version manager](https://asdf-vm.com).
@@ -24,7 +24,7 @@ Plugin:
 ```shell
 asdf plugin add hadolint
 # or
-asdf plugin add hadolint https://github.com/devlincashman/asdf-hadolint.git
+asdf plugin add hadolint https://github.com/the-cashman/asdf-hadolint.git
 ```
 
 hadolint:
@@ -51,9 +51,9 @@ install & manage versions.
 Testing Locally:
 
 ```shell
-asdf plugin test hadolint https://github.com/devlincashman/asdf-hadolint.git "hadolint --version"
+asdf plugin test hadolint https://github.com/the-cashman/asdf-hadolint.git "hadolint --version"
 ```
 
 Tests are automatically run in GitHub Actions on push and PR.
 
-[Big thanks to all contributors](https://github.com/devlincashman/asdf-hadolint/graphs/contributors)!
+[Big thanks to all contributors](https://github.com/the-cashman/asdf-hadolint/graphs/contributors)!
