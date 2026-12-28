@@ -41,27 +41,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The versions are the oldest one, both sides of each change in lib/utils.bash, and the
-        # latest. A ! means that the plugin has to refuse the version there.
         include:
-          - name: macOS, Apple Silicon
-            os: macos-latest
-            versions: 1.1 1.2.2 1.2.3 2.10.0 2.11.0 2.12.0 2.13.1 2.14.0 2.15.0 latest !2.16.0
-          - name: macOS, Intel
-            os: macos-26-intel
-            versions: 1.1 1.2.2 1.2.3 2.10.0 2.11.0 2.12.0 2.13.1 2.14.0 !2.15.0 2.15.1 latest !2.16.0
-          - name: Linux, x86_64
-            os: ubuntu-latest
-            versions: 1.1 1.2.2 1.2.3 2.10.0 2.11.0 2.12.0 2.13.1 2.14.0 2.15.0 latest !2.16.0
-          - name: Linux, arm64
-            os: ubuntu-24.04-arm
-            versions: "!1.1 !2.9.3 2.10.0 2.11.0 2.12.0 2.13.1 2.14.0 2.15.0 latest !2.16.0"
-          - name: Linux, x86_64, asdf 0.15
-            os: ubuntu-latest
-            asdf_branch: v0.15.0 # the last asdf written in bash
-            versions: 1.1 2.12.0 2.13.1 latest !2.16.0
+          - { name: "macOS 26, Apple Silicon", os: macos-26, versions: $(bin/list-all) }
+          - { name: "macOS 26, Intel", os: macos-26-intel, versions: $(bin/list-all) }
+          - { name: "macOS 15, Apple Silicon", os: macos-15, versions: $(bin/list-all) }
+          - { name: "macOS 15, Intel", os: macos-15-intel, versions: $(bin/list-all) }
+          - { name: "Linux, x86_64", os: ubuntu-latest, versions: $(bin/list-all) }
+          - { name: "Linux, arm64", os: ubuntu-24.04-arm, versions: $(bin/list-all) }
+          - { name: "asdf 0.15", os: macos-latest, asdf_branch: v0.15.0, versions: 1.1 2.12.0 2.13.1 latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
