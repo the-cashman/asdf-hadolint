@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Knows hw.optional.arm64 when FAKE_APPLE_SILICON is 1, like macOS on Apple Silicon.
+
+[ "$*" = "-n hw.optional.arm64" ] && [ "${FAKE_APPLE_SILICON:-}" = 1 ] || exit 1
+echo 1

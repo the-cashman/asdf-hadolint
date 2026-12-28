@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Serves hadolint's releases from FAKE_RELEASES/<tag>/<file>, and logs each URL in CURL_LOG.
+# FAKE_LATEST is the version that releases/latest leads to. The API lists the files in FAKE_RELEASES.
+# A file called <file>.broken stands for a download that stops half way. FAKE_STATUS is the HTTP status of
+# the others.
+
+output=""
+options=" $* "
+require() {
+  for option in "$@"; do
+    case "$options" in
+      *" $option "*) ;;
+      *)
+        echo "curl without $option" >&2
+        exit 2
+        ;;
+    esac
+  done
+}
+require --fail
+
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --output)
+      output="$2"
+      shift
+      ;;
+    --max-time | --connect-timeout | --speed-limit | --speed-time) shift ;;
+    --proto | --write-out) shift ;;
+    --fail | --silent | --show-error | --location | --no-location | --head) ;;
+    *)
+      echo "unexpected: curl $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+url="$1"
+echo "$url" >> "$CURL_LOG"
+
+repo="https://github.com/hadolint/hadolint"
+case "$url" in
+  "$repo/releases/latest")
+    require --max-time --no-location
+    [ -n "$FAKE_LATEST" ] || exit 22
+    printf '%s' "$repo/releases/tag/v$FAKE_LATEST"
+    ;;
+  "$repo/releases/download/"*)
+    require --location --speed-time "%{http_code}"
+    file="$FAKE_RELEASES/${url#"$repo/releases/download/"}"
+    if [ -f "$file.broken" ]; then
+      cp "$file.broken" "$output"
+      exit 18
+    fi
+    [ -f "$file" ] || exit 22
+    cp "$file" "$output"
+    printf '%s' "${FAKE_STATUS:-200}"
+    ;;
+  "https://api.github.com/repos/hadolint/hadolint/releases?per_page=100&page=1")
+    cd "$FAKE_RELEASES" || exit 22
+    for file in */*; do
+      printf '      "browser_download_url": "%s"\n' "$repo/releases/download/$file"
+    done
+    ;;
+  "https://api.github.com/repos/hadolint/hadolint/releases?per_page=100&page=2") echo "[]" ;;
+  *) exit 6 ;;
+esac

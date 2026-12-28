@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Pretends to be the machine in FAKE_OS and FAKE_ARCH.
+
+case "$1" in
+  -s) echo "$FAKE_OS" ;;
+  -m) echo "$FAKE_ARCH" ;;
+  *) exit 2 ;;
+esac

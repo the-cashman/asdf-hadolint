@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+
+printf '%s\n' "hadolint is a linter for Dockerfiles. It checks them against best practices, and the shell code in
+RUN instructions with ShellCheck. This plugin installs the executables that hadolint's project
+publishes for macOS and Linux."
