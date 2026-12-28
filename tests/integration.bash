@@ -10,7 +10,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/asdf-hadolint.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 export ASDF_DATA_DIR="$work/asdf"
@@ -50,12 +50,25 @@ for version in "$@"; do
     failure "$version could not be installed"
     continue
   fi
+  executable="$ASDF_DATA_DIR/installs/hadolint/$version/bin/hadolint"
+  kind="$(file -b "$executable")"
+  printf '%s\n' "$kind"
+  if [ "$(uname -sm)" = "Darwin arm64" ]; then
+    case "$version" in
+      1.* | 2.[0-9].* | 2.1[0-2].*) ;; # no build for Apple Silicon yet
+      *) [ "${kind%arm64*}" != "$kind" ] || failure "$version isn't the build for Apple Silicon" ;;
+    esac
+  fi
+
   # hadolint exits with 1 when it has something to report.
   findings="$(ASDF_HADOLINT_VERSION="$version" hadolint Dockerfile 2>&1)" || true
   case "$findings" in
-    *DL3006*) file "$ASDF_DATA_DIR/installs/hadolint/$version/bin/hadolint" | sed 's/.*: //' ;;
+    *DL3006*) ;;
     *) failure "$version doesn't lint: $findings" ;;
   esac
+
+  asdf uninstall hadolint "$version"
+  [ ! -e "$executable" ] || failure "$version is still there after asdf uninstall"
 done
 
 printf '\n%s failures\n' "$failures"
