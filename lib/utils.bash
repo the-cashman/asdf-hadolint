@@ -6,8 +6,9 @@ set -euo pipefail
 GH_REPO="https://github.com/hadolint/hadolint"
 TOOL_NAME="hadolint"
 
-# --proto keeps redirects on https.
-CURL_OPTS=(--fail --silent --show-error --location --retry 3 --proto "=https")
+# --proto keeps redirects on https. The limits stop a connection that hangs, so that it is retried.
+CURL_OPTS=(--fail --silent --show-error --proto "=https"
+  --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 30)
 
 # Tags that upstream never published a release with files for. scripts/check-upstream.bash fails when
 # there is a new one.
@@ -64,8 +65,8 @@ sort_versions() {
 # The version that github.com/hadolint/hadolint/releases/latest redirects to.
 latest_published_version() {
   local url
-  url="$(curl --fail --silent --head --retry 3 --proto "=https" --output /dev/null \
-    --write-out '%{redirect_url}' "$GH_REPO/releases/latest")" || return 1
+  url="$(curl "${CURL_OPTS[@]}" --head --output /dev/null --write-out '%{redirect_url}' \
+    "$GH_REPO/releases/latest" 2> /dev/null)" || return 1
   case "$url" in
     */releases/tag/v*) printf '%s\n' "${url##*/tag/v}" ;;
     *) return 1 ;;
@@ -232,12 +233,12 @@ download_release() {
   choose_asset "$version"
 
   info "Downloading $TOOL_NAME $version ($ASSET)"
-  curl "${CURL_OPTS[@]}" --output "$dir/$TOOL_NAME" "$url/$ASSET" ||
+  curl "${CURL_OPTS[@]}" --location --output "$dir/$TOOL_NAME" "$url/$ASSET" ||
     fail "Could not download $url/$ASSET"
 
   checksums="$(checksum_name "$version" "$ASSET")"
   if [ -n "$checksums" ]; then
-    curl "${CURL_OPTS[@]}" --output "$dir/checksums" "$url/$checksums" ||
+    curl "${CURL_OPTS[@]}" --location --output "$dir/checksums" "$url/$checksums" ||
       fail "Could not download $url/$checksums"
     verify_checksum "$dir/$TOOL_NAME" "$ASSET" "$dir/checksums"
     rm "$dir/checksums"
@@ -260,7 +261,7 @@ install_version() {
   fi
 
   if ! mkdir -p "$bin_dir" || ! cp "$executable" "$bin_dir/$TOOL_NAME"; then
-    rm -rf "$bin_dir"
+    rm -rf "$bin_dir" || true
     fail "Could not install $TOOL_NAME $version in $bin_dir"
   fi
   info "Installed $TOOL_NAME $version"

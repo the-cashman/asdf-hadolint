@@ -10,7 +10,7 @@ while [ $# -gt 1 ]; do
       output="$2"
       shift
       ;;
-    --retry | --proto | --write-out) shift ;;
+    --retry | --proto | --write-out | --connect-timeout | --speed-limit | --speed-time) shift ;;
     --fail | --silent | --show-error | --location | --head) ;;
     *)
       echo "unexpected: curl $1" >&2
