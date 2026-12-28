@@ -60,6 +60,10 @@ done <<< "$versions"
 
 # The tag is the eighth part of https://github.com/hadolint/hadolint/releases/download/<tag>/<file>.
 while read -r tag; do
+  # list_all_versions leaves out a pre-release that is newer than the latest release.
+  case "$tag" in
+    *-*) continue ;;
+  esac
   grep -qxF "${tag#v}" <<< "$versions" || problem "$tag has downloads, but isn't listed"
 done < <(cut -d / -f 8 <<< "$urls" | sort -u)
 

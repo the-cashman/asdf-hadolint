@@ -22,8 +22,8 @@ asdf set --home hadolint latest # with asdf 0.15 or older: asdf global hadolint 
 hadolint --version
 ```
 
-`asdf list all hadolint` shows the available versions. To update the plugin itself, run
-`asdf plugin update hadolint`.
+`asdf list all hadolint` shows the available versions. `latest:2` is the newest 2.x, and `latest:2.1` the
+newest 2.1.x, not 2.18.0. To update the plugin itself, run `asdf plugin update hadolint`.
 
 The plugin needs `bash`, `curl`, `git`, and `sha256sum` or `shasum`. macOS has all of them after
 `xcode-select --install`.
@@ -44,7 +44,8 @@ The gaps are in what upstream published:
   with UPX. This was tested on macOS 15, 26 and 27. The plugin runs each build before installing it,
   so an older macOS that does run them can still use them.
 - The Intel build of 2.15.0 is really the one for Apple Silicon.
-- The macOS builds of 2.15.0 and newer were made for macOS 15 or newer.
+- Since 2.15.0, upstream's macOS builds are made for macOS 15 or newer. In 2.13.1 and 2.14.0 it was
+  macOS 14 for Apple Silicon and macOS 13 for Intel. macOS 14 and older weren't tested.
 
 ## Verification
 
@@ -61,8 +62,10 @@ release.
   that asdf's shims are on your `PATH`, as described in
   [asdf's guide](https://asdf-vm.com/guide/getting-started.html).
 - **A 404 for a new version**: update the plugin with `asdf plugin update hadolint`.
-- **A new version isn't listed yet**: upstream creates the tag first and publishes the files an hour or
-  two later. The plugin lists the version when the files are there.
+- **A new version isn't listed yet**: upstream creates the tag first and publishes the files later, so far
+  within two hours. The plugin lists the version when the files are there.
+- **A pre-release isn't listed**: the plugin leaves out pre-releases that are newer than the latest
+  release. You can still install one by its number.
 - **`Assertion ... failed` with 1.2.3 to 1.7.0 on Linux**: these builds crash with some locales of
   current distributions. Set `LC_ALL=C`, or use a newer version.
 

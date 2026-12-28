@@ -52,6 +52,30 @@ downloaded() {
   fails_with "Could not install hadolint 2.18.0"
 }
 
+@test "install removes only its own file when it fails" {
+  downloaded 'exit 0'
+  mkdir -p "$ASDF_INSTALL_PATH/bin" "$BATS_TEST_TMPDIR/path"
+  touch "$ASDF_INSTALL_PATH/bin/other"
+  # A cp that stops half way.
+  cat > "$BATS_TEST_TMPDIR/path/cp" << 'EOF'
+#!/bin/sh
+echo half > "$2"
+exit 1
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/path/cp"
+  PATH="$BATS_TEST_TMPDIR/path:$PATH" ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "Could not install hadolint 2.18.0"
+  [ "$(ls -A "$ASDF_INSTALL_PATH/bin")" = "other" ]
+}
+
+@test "install refuses empty paths" {
+  downloaded 'exit 0'
+  ASDF_INSTALL_PATH="" ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
+  ASDF_DOWNLOAD_PATH="" ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
+}
+
 @test "install only accepts released versions" {
   downloaded 'exit 0'
   ASDF_INSTALL_TYPE=ref ASDF_INSTALL_VERSION=main plugin install

@@ -82,28 +82,30 @@ list_all_versions() {
     grep -vxF "$UNAVAILABLE_VERSIONS" | sort_versions)" ||
     fail "Found no versions in $GH_REPO"
 
-  # Upstream pushes a tag first and publishes the release an hour or two later, or never. Leave
-  # out what is newer than the latest published release. Without that answer, list everything.
+  # Upstream publishes the files up to two hours after the tag, or never. Leave out what is newer than
+  # the latest published release, including pre-releases. Without that answer, list everything.
   latest="$(latest_published_version)" || latest=""
   printf '%s\n' "$versions" | awk -v latest="$latest" '!done { print } $0 == latest { done = 1 }'
 }
 
-# The newest version that isn't a pre-release and starts with the query, as in asdf's own filter:
-# "2.1" matches 2.1.0 and 2.18.0.
+# The newest version that isn't a pre-release and matches the query, in whole parts: "2.1" finds 2.1.0
+# but not 2.18.0, and "2" finds the newest 2.x.
 latest_stable_version() {
   local query="$1" versions version latest=""
   # asdf 0.15 and older ask for this when the user gave no query.
   if [ "$query" = "[0-9]" ]; then
     query=""
   fi
+  query="${query#v}"
+  query="${query%.}"
   versions="$(list_all_versions)" || exit 1
   while read -r version; do
-    case "$version" in
+    case "$version." in
       *-*) ;;
-      "$query"*) latest="$version" ;;
+      "${query:+$query.}"*) latest="$version" ;;
     esac
   done <<< "$versions"
-  [ -n "$latest" ] || fail "No stable version starts with '$query'"
+  [ -n "$latest" ] || fail "No stable version matches '$query'"
   printf '%s\n' "$latest"
 }
 
@@ -216,11 +218,16 @@ verify_checksum() {
   info "Checksum verified"
 }
 
+# check_install_request <type> <version> <path>...
 check_install_request() {
-  local type="$1" version="$2"
+  local type="$1" version="$2" path
   [ "$type" = "version" ] || fail "Can only install released versions, not a $type"
   [[ $version =~ $VERSION_PATTERN ]] ||
     fail "Not a $TOOL_NAME version: '$version'. Versions look like 2.12.0, without a v."
+  # With an empty path, the files would end up in / and /bin.
+  for path in "${@:3}"; do
+    [ -n "$path" ] || fail "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
+  done
 }
 
 # Downloads the executable to <dir>/hadolint. The caller cleans up after a failure.
@@ -265,7 +272,7 @@ install_version() {
   fi
 
   if ! mkdir -p "$bin_dir" || ! cp "$executable" "$bin_dir/$TOOL_NAME"; then
-    rm -rf "$bin_dir" || true
+    rm -f "$bin_dir/$TOOL_NAME" || true
     fail "Could not install $TOOL_NAME $version in $bin_dir"
   fi
   info "Installed $TOOL_NAME $version"

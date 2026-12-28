@@ -7,5 +7,6 @@ plugin_dir=$(dirname "$(dirname "${BASH_SOURCE[0]}")")
 # shellcheck source=../lib/utils.bash
 source "$plugin_dir/lib/utils.bash"
 
-check_install_request "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION"
+check_install_request "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION" \
+  "$ASDF_DOWNLOAD_PATH" "$ASDF_INSTALL_PATH"
 install_version "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH" "$ASDF_INSTALL_PATH"

@@ -168,6 +168,10 @@ choose_asset() {
   refuses 2.16.0 "never published any files"
 }
 
+@test "an empty download path is refused" {
+  ASDF_DOWNLOAD_PATH="" refuses 2.18.0 "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
+}
+
 @test "only released versions are accepted" {
   ASDF_INSTALL_TYPE=ref refuses main "Can only install released versions"
   refuses v2.18.0 "Not a hadolint version: 'v2.18.0'"

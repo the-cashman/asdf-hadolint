@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Serves hadolint's releases from FAKE_RELEASES/<tag>/<file>, and logs each URL in CURL_LOG.
-# FAKE_LATEST is the version that releases/latest redirects to.
+# FAKE_LATEST is the version that releases/latest leads to. The API lists the files in FAKE_RELEASES.
 # A file called <file>.broken stands for a download that stops half way.
 
 output=""
@@ -37,5 +37,12 @@ case "$url" in
     [ -f "$file" ] || exit 22
     cp "$file" "$output"
     ;;
+  "https://api.github.com/repos/hadolint/hadolint/releases?per_page=100&page=1")
+    cd "$FAKE_RELEASES" || exit 22
+    for file in */*; do
+      printf '      "browser_download_url": "%s"\n' "$repo/releases/download/$file"
+    done
+    ;;
+  "https://api.github.com/repos/hadolint/hadolint/releases?per_page=100&page=2") echo "[]" ;;
   *) exit 6 ;;
 esac

@@ -25,7 +25,10 @@ commit first. It doesn't touch your own asdf installation.
 GitHub Actions runs all of this for every pull request, on macOS (Apple Silicon and Intel) and Linux
 (x86_64 and arm64).
 
-## Rules for the scripts
+If you use [pre-commit](https://pre-commit.com), `pre-commit install` runs the lint script and a few
+other checks before each commit. This is optional.
+
+## Rules for the scripts in bin/ and lib/
 
 - They have to run with the bash 3.2 and the BSD tools of macOS. That rules out associative arrays,
   `mapfile`, `${name,,}`, `sort -V`, `grep -P` and `readlink -f`, among others.
@@ -40,6 +43,9 @@ output and change `lib/utils.bash`:
 
 - A file was renamed: `asset_name`, or `checksum_name` for the checksums.
 - A version has a tag but no files: `UNAVAILABLE_VERSIONS`.
+- "has downloads, but isn't listed": upstream has probably marked an older release, such as a backport, as
+  the latest one. `list_all_versions` leaves out everything newer than that. Ask upstream to mark the
+  right release. Until then, the newer versions can still be installed by their number.
 
 Add a unit test in `tests/download.bats`, and the versions on both sides of the change to
 `.github/workflows/test.yml`.

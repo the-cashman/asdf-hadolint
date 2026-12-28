@@ -77,20 +77,37 @@ has_version() {
   prints "2.18.0"
 }
 
-@test "latest-stable filters by the start of the version" {
-  plugin latest-stable 1
-  prints "1.23.0"
-  plugin latest-stable 2.9
-  prints "2.9.3"
-  plugin latest-stable 2.15.0
-  prints "2.15.0"
+@test "latest-stable matches whole parts of the version" {
+  while read -r query expected; do
+    plugin latest-stable "$query"
+    succeeds
+    prints "$expected"
+  done << 'EOF'
+1       1.23.0
+1.2     1.2.6
+2       2.18.0
+2.      2.18.0
+v2      2.18.0
+2.1     2.1.0
+2.9     2.9.3
+2.15.0  2.15.0
+EOF
+}
+
+@test "latest-stable fails when nothing matches" {
+  # The last one would match if the query were used as a pattern.
+  for query in 3 2.16.0 2.18.00 "2?1"; do
+    plugin latest-stable "$query"
+    fails_with "No stable version matches '$query'"
+    prints ""
+  done
 }
 
 @test "latest-stable never prints a pre-release" {
   plugin latest-stable 2.12
   prints "2.12.0"
   plugin latest-stable 2.12.1
-  fails_with "No stable version starts with '2.12.1'"
+  fails_with "No stable version matches '2.12.1'"
   prints ""
 }
 
