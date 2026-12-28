@@ -66,6 +66,12 @@ refuses() {
   downloads 2.18.0 hadolint-macos-arm64
 }
 
+@test "macOS on Apple Silicon, in a process that runs in Rosetta 2" {
+  export FAKE_OS=Darwin FAKE_ARCH=x86_64 FAKE_APPLE_SILICON=1
+  downloads 2.13.1 hadolint-macos-arm64
+  downloads 2.15.0 hadolint-macos-arm64
+}
+
 # choose_asset <version> <true|false>: the asset for Apple Silicon with or without Rosetta 2.
 choose_asset() {
   # shellcheck disable=SC2016
@@ -89,6 +95,13 @@ choose_asset() {
 @test "macOS on Apple Silicon without Rosetta 2 explains what to do" {
   choose_asset 2.12.0 false
   fails_with "softwareupdate --install-rosetta"
+}
+
+@test "Rosetta 2 is not found on Linux" {
+  if [ -x /usr/bin/sw_vers ]; then
+    skip "this is a Mac"
+  fi
+  FAKE_OS=Darwin FAKE_ARCH=arm64 refuses 2.12.0 "softwareupdate --install-rosetta"
 }
 
 @test "other platforms are refused" {
@@ -120,6 +133,25 @@ choose_asset() {
   publish 2.14.0 hadolint-linux-x86_64.sha256 \
     "$(sha256_of 2.14.0 hadolint-linux-x86_64) *hadolint-linux-x86_64"
   ASDF_INSTALL_VERSION=2.14.0 plugin download
+  succeeds
+  mentions "Checksum verified"
+}
+
+@test "shasum is used where there is no sha256sum" {
+  publish 2.18.0 hadolint-linux-x86_64
+  publish 2.18.0 checksums.sha256 "$(printf '%064d *hadolint-linux-x86_64' 7)"
+  mkdir "$BATS_TEST_TMPDIR/tools"
+  for tool in awk bash cat chmod cp dirname grep mkdir rm; do
+    ln -s "$(command -v "$tool")" "$BATS_TEST_TMPDIR/tools/$tool"
+  done
+  cat > "$BATS_TEST_TMPDIR/tools/shasum" << 'EOF'
+#!/bin/sh
+[ "$*" = "-a 256" ] && printf '%064d  -\n' 7
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/tools/shasum"
+  # Only for the plugin, because bats needs more tools.
+  ASDF_INSTALL_VERSION=2.18.0 run --separate-stderr \
+    env PATH="$PLUGIN_DIR/tests/stubs:$BATS_TEST_TMPDIR/tools" /bin/bash "$PLUGIN_DIR/bin/download"
   succeeds
   mentions "Checksum verified"
 }
@@ -159,6 +191,22 @@ choose_asset() {
 
   publish 2.18.0 hadolint-linux-x86_64.broken
   ASDF_INSTALL_VERSION=2.18.0 plugin download
+  fails_with "Could not download"
+  is_empty_dir "$ASDF_DOWNLOAD_PATH"
+}
+
+@test "an empty download fails, also when curl reports success" {
+  # 2.10.0 has no checksum that could find this.
+  mkdir -p "$FAKE_RELEASES/v2.10.0"
+  touch "$FAKE_RELEASES/v2.10.0/hadolint-Linux-x86_64"
+  ASDF_INSTALL_VERSION=2.10.0 plugin download
+  fails_with "Could not download"
+  is_empty_dir "$ASDF_DOWNLOAD_PATH"
+
+  # Not even when there is a file from an earlier download.
+  touch "$FAKE_RELEASES/v2.10.0/hadolint-Linux-x86_64.refused"
+  echo old > "$ASDF_DOWNLOAD_PATH/hadolint"
+  ASDF_INSTALL_VERSION=2.10.0 plugin download
   fails_with "Could not download"
   is_empty_dir "$ASDF_DOWNLOAD_PATH"
 }

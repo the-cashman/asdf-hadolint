@@ -38,6 +38,9 @@ The plugin needs `bash`, `curl`, `git`, and `sha256sum` or `shasum`. macOS has a
 | 1.2.3 to 2.9.3   | 1.14.0 and 1.15.0, with Rosetta 2 | only 1.14.0 and 1.15.0 | yes             | no           |
 | 1.1 to 1.2.2     | with Rosetta 2                    | yes                    | yes, with glibc | no           |
 
+On Linux arm64, `asdf list all` and `latest` only offer the versions with a build for it. On a Mac they
+offer all versions, also the ones that don't run there.
+
 The gaps are in what upstream published:
 
 - macOS stops most of the builds from 1.2.3 to 2.12.0 as soon as they start, because they are packed

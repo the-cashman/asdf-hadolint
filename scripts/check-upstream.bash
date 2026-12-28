@@ -34,6 +34,7 @@ published_urls() {
 
 urls="$(published_urls)" || fail "Could not get the releases from GitHub's API"
 versions="$(list_all_versions)"
+latest_published_version > /dev/null || problem "$GH_REPO/releases/latest doesn't lead to a version"
 
 is_published() {
   grep -qxF "$GH_REPO/releases/download/$1" <<< "$urls"

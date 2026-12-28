@@ -34,6 +34,13 @@ check() {
   prints "Checked 4 files of 1 versions: 0 problems"
 }
 
+@test "it fails when the latest release is unknown" {
+  release 2.18.0
+  FAKE_LATEST="" check 2.18.0
+  [ "$status" -eq 1 ]
+  mentions "releases/latest doesn't lead to a version"
+}
+
 @test "missing files are reported" {
   release 2.17.0
   release 2.18.0

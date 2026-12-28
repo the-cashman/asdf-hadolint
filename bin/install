@@ -9,4 +9,8 @@ source "$plugin_dir/lib/utils.bash"
 
 check_install_request "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION" \
   "$ASDF_DOWNLOAD_PATH" "$ASDF_INSTALL_PATH"
+
+# asdf keeps the download directory after a failure.
+trap 'rm -f "$ASDF_DOWNLOAD_PATH/$TOOL_NAME"' EXIT
 install_version "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH" "$ASDF_INSTALL_PATH"
+trap - EXIT

@@ -27,7 +27,8 @@ failure() {
 asdf --version
 asdf plugin add hadolint "$repo"
 asdf list all hadolint > versions
-[ "$(wc -l < versions)" -ge 85 ] || failure "asdf list all printed too few versions"
+# Linux arm64 has the shortest list.
+[ "$(wc -l < versions)" -ge 11 ] || failure "asdf list all printed too few versions"
 asdf help hadolint
 
 for version in "$@"; do
@@ -37,7 +38,7 @@ for version in "$@"; do
     version="${version#!}"
     if asdf install hadolint "$version"; then
       failure "$version was installed, but should have been refused"
-    elif [ -e "$ASDF_DATA_DIR/installs/hadolint/$version/bin" ]; then
+    elif [ -n "$(find "$ASDF_DATA_DIR/installs" "$ASDF_DATA_DIR/downloads" -type f)" ]; then
       failure "$version was refused, but left files behind"
     fi
     continue

@@ -5,4 +5,8 @@ if [ "$*" != "ls-remote --tags --refs https://github.com/hadolint/hadolint" ]; t
   echo "unexpected: git $*" >&2
   exit 2
 fi
+if [ -f .git ]; then
+  echo "fatal: not a git repository" >&2
+  exit 128
+fi
 cat "$FAKE_TAGS"

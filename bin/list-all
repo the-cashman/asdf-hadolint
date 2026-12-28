@@ -7,5 +7,5 @@ plugin_dir=$(dirname "$(dirname "${BASH_SOURCE[0]}")")
 # shellcheck source=../lib/utils.bash
 source "$plugin_dir/lib/utils.bash"
 
-versions="$(list_all_versions)"
+versions="$(list_versions)"
 printf '%s\n' "$versions" | paste -s -d ' ' -

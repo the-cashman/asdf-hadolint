@@ -63,6 +63,36 @@ has_version() {
   prints ""
 }
 
+@test "Linux arm64 only gets the versions with a build for it" {
+  export FAKE_ARCH=aarch64
+  plugin list-all
+  succeeds
+  prints "2.10.0 2.11.0 2.12.0 2.12.1-beta 2.13.1 2.14.0 2.15.0 2.15.1 2.16.1 2.17.0 2.18.0"
+  plugin latest-stable 2.9
+  fails_with "No stable version matches '2.9'"
+}
+
+@test "Macs get all versions" {
+  export FAKE_OS=Darwin FAKE_ARCH=arm64
+  plugin list-all
+  succeeds
+  [ "$(wc -w <<< "$output")" -eq 85 ]
+}
+
+@test "list-all works in a directory with a broken .git file" {
+  cd "$BATS_TEST_TMPDIR"
+  echo "gitdir: /missing" > .git
+  plugin list-all
+  succeeds
+}
+
+@test "list-all ignores GREP_OPTIONS" {
+  # Only Apple's grep still reads it.
+  GREP_OPTIONS="--color=always" plugin list-all
+  succeeds
+  [ "${output%% *}" = "1.1" ]
+}
+
 @test "latest-stable prints the newest version" {
   plugin latest-stable
   succeeds

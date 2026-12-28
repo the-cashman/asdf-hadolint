@@ -11,11 +11,11 @@ downloaded() {
 }
 
 @test "install puts a working executable in bin" {
-  downloaded 'echo "arguments: $*"'
+  downloaded 'echo "Usage: hadolint $*"'
   ASDF_INSTALL_VERSION=2.18.0 plugin install
   succeeds
   mentions "Installed hadolint 2.18.0"
-  [ "$("$ASDF_INSTALL_PATH/bin/hadolint" Dockerfile)" = "arguments: Dockerfile" ]
+  [ "$("$ASDF_INSTALL_PATH/bin/hadolint" Dockerfile)" = "Usage: hadolint Dockerfile" ]
 }
 
 @test "install refuses an executable that doesn't run" {
@@ -24,19 +24,36 @@ downloaded() {
   fails_with "doesn't run on this machine (exit status 126)"
   fails_with "wrong CPU"
   [ ! -e "$ASDF_INSTALL_PATH" ]
+  is_empty_dir "$ASDF_DOWNLOAD_PATH"
+}
+
+@test "install refuses a file that only looks like an executable" {
+  # bash runs both as a script that succeeds.
+  for content in "" "exit 0"; do
+    downloaded ""
+    printf '%s' "$content" > "$ASDF_DOWNLOAD_PATH/hadolint"
+    ASDF_INSTALL_VERSION=2.10.0 plugin install
+    fails_with "The downloaded file isn't hadolint"
+    [ ! -e "$ASDF_INSTALL_PATH" ]
+  done
 }
 
 @test "install explains why macOS doesn't run the builds from 1.2.3 to 2.12.0" {
   export FAKE_OS=Darwin FAKE_ARCH=arm64
-  downloaded 'kill -KILL $$'
   for version in 1.2.3 2.12.0; do
+    downloaded 'kill -KILL $$'
     ASDF_INSTALL_VERSION="$version" plugin install
     fails_with "macOS stopped upstream's build of hadolint $version (exit status 137)"
   done
   for version in 1.2.2 2.12.1-beta 2.18.0; do
+    downloaded 'kill -KILL $$'
     ASDF_INSTALL_VERSION="$version" plugin install
     fails_with "doesn't run on this machine (exit status 137)"
   done
+  # Without a signal, it is something else.
+  downloaded 'exit 126'
+  ASDF_INSTALL_VERSION=2.12.0 plugin install
+  fails_with "doesn't run on this machine (exit status 126)"
 }
 
 @test "install fails without a download" {
@@ -46,14 +63,14 @@ downloaded() {
 }
 
 @test "install fails when it can't write" {
-  downloaded 'exit 0'
+  downloaded 'echo "Usage: hadolint"'
   touch "$ASDF_INSTALL_PATH"
   ASDF_INSTALL_VERSION=2.18.0 plugin install
   fails_with "Could not install hadolint 2.18.0"
 }
 
 @test "install removes only its own file when it fails" {
-  downloaded 'exit 0'
+  downloaded 'echo "Usage: hadolint"'
   mkdir -p "$ASDF_INSTALL_PATH/bin" "$BATS_TEST_TMPDIR/path"
   touch "$ASDF_INSTALL_PATH/bin/other"
   # A cp that stops half way.
@@ -69,7 +86,7 @@ EOF
 }
 
 @test "install refuses empty paths" {
-  downloaded 'exit 0'
+  downloaded 'echo "Usage: hadolint"'
   ASDF_INSTALL_PATH="" ASDF_INSTALL_VERSION=2.18.0 plugin install
   fails_with "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
   ASDF_DOWNLOAD_PATH="" ASDF_INSTALL_VERSION=2.18.0 plugin install
@@ -77,7 +94,7 @@ EOF
 }
 
 @test "install only accepts released versions" {
-  downloaded 'exit 0'
+  downloaded 'echo "Usage: hadolint"'
   ASDF_INSTALL_TYPE=ref ASDF_INSTALL_VERSION=main plugin install
   fails_with "Can only install released versions, not a ref"
   [ ! -e "$ASDF_INSTALL_PATH" ]
