@@ -1,0 +1,55 @@
+#!/usr/bin/env bats
+# bin/install and bin/help.*
+
+load helper
+
+# downloaded <shell command>: puts a fake hadolint in the download directory.
+downloaded() {
+  mkdir -p "$ASDF_DOWNLOAD_PATH"
+  printf '#!/bin/sh\n%s\n' "$1" > "$ASDF_DOWNLOAD_PATH/hadolint"
+  chmod +x "$ASDF_DOWNLOAD_PATH/hadolint"
+}
+
+@test "install puts a working executable in bin" {
+  downloaded 'echo "arguments: $*"'
+  ASDF_INSTALL_VERSION=2.18.0 plugin install
+  succeeds
+  mentions "Installed hadolint 2.18.0"
+  [ "$("$ASDF_INSTALL_PATH/bin/hadolint" Dockerfile)" = "arguments: Dockerfile" ]
+}
+
+@test "install refuses an executable that doesn't run" {
+  downloaded 'echo "wrong CPU" >&2; exit 126'
+  ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "doesn't run on this machine (exit status 126)"
+  fails_with "wrong CPU"
+  [ ! -e "$ASDF_INSTALL_PATH" ]
+}
+
+@test "install fails without a download" {
+  ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "There is no downloaded hadolint"
+  [ ! -e "$ASDF_INSTALL_PATH" ]
+}
+
+@test "install fails when it can't write" {
+  downloaded 'exit 0'
+  touch "$ASDF_INSTALL_PATH"
+  ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "Could not install hadolint 2.18.0"
+}
+
+@test "install only accepts released versions" {
+  downloaded 'exit 0'
+  ASDF_INSTALL_TYPE=ref ASDF_INSTALL_VERSION=main plugin install
+  fails_with "Can only install released versions, not a ref"
+  [ ! -e "$ASDF_INSTALL_PATH" ]
+}
+
+@test "the help scripts print something" {
+  for script in help.overview help.deps help.links; do
+    plugin "$script"
+    succeeds
+    [ -n "$output" ]
+  done
+}

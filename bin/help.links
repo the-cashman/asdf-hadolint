@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+
+printf '%s\n' \
+  "Plugin: https://github.com/the-cashman/asdf-hadolint" \
+  "hadolint: https://github.com/hadolint/hadolint" \
+  "Rules: https://github.com/hadolint/hadolint/wiki" \
+  "Releases: https://github.com/hadolint/hadolint/releases"

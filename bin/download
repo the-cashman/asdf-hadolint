@@ -2,16 +2,15 @@
 
 set -euo pipefail
 
-current_script_path=${BASH_SOURCE[0]}
-plugin_dir=$(dirname "$(dirname "$current_script_path")")
+plugin_dir=$(dirname "$(dirname "${BASH_SOURCE[0]}")")
 
 # shellcheck source=../lib/utils.bash
-source "${plugin_dir}/lib/utils.bash"
+source "$plugin_dir/lib/utils.bash"
 
+check_install_request "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION"
 mkdir -p "$ASDF_DOWNLOAD_PATH"
 
-release_file="$ASDF_DOWNLOAD_PATH/$TOOL_NAME"
-
-download_release "$ASDF_INSTALL_VERSION" "$release_file"
-
-chmod +x "$release_file"
+# Leave nothing behind unless the download is complete and verified.
+trap 'rm -f "$ASDF_DOWNLOAD_PATH/$TOOL_NAME" "$ASDF_DOWNLOAD_PATH/checksums"' EXIT
+download_release "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH"
+trap - EXIT

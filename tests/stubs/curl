@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Serves hadolint's releases from FAKE_RELEASES/<tag>/<file>, and logs each URL in CURL_LOG.
+# FAKE_LATEST is the version that releases/latest redirects to.
+# A file called <file>.broken stands for a download that stops half way.
+
+output=""
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --output)
+      output="$2"
+      shift
+      ;;
+    --retry | --proto | --write-out) shift ;;
+    --fail | --silent | --show-error | --location | --head) ;;
+    *)
+      echo "unexpected: curl $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+url="$1"
+echo "$url" >> "$CURL_LOG"
+
+repo="https://github.com/hadolint/hadolint"
+case "$url" in
+  "$repo/releases/latest")
+    [ -n "$FAKE_LATEST" ] || exit 22
+    printf '%s' "$repo/releases/tag/v$FAKE_LATEST"
+    ;;
+  "$repo/releases/download/"*)
+    file="$FAKE_RELEASES/${url#"$repo/releases/download/"}"
+    if [ -f "$file.broken" ]; then
+      cp "$file.broken" "$output"
+      exit 18
+    fi
+    [ -f "$file" ] || exit 22
+    cp "$file" "$output"
+    ;;
+  *) exit 6 ;;
+esac
