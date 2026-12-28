@@ -60,10 +60,8 @@ jobs:
         with:
           command: hadolint --version
           asdf_branch: ${{ matrix.asdf_branch }}
-          # By default this action looks for a pull request's branch in this repository, also when
-          # it is in a fork.
+          # The branch of a pull request can be in a fork.
           giturl: ${{ github.event.pull_request.head.repo.clone_url }}
-          gitref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install and run old and new versions
         run: tests/integration.bash ${{ matrix.versions }}
 
