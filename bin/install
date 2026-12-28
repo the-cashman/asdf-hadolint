@@ -7,10 +7,10 @@ plugin_dir=$(dirname "$(dirname "${BASH_SOURCE[0]}")")
 # shellcheck source=../lib/utils.bash
 source "$plugin_dir/lib/utils.bash"
 
+# Leave nothing behind after a failure. asdf 0.16.0 to 0.16.5 take a version for installed as soon as its
+# directory exists. With :?, bash stops before rm when a path is empty.
+trap 'rm -rf "${ASDF_INSTALL_PATH:?}" "${ASDF_DOWNLOAD_PATH:?}/$TOOL_NAME"' EXIT
 check_install_request "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION" \
   "$ASDF_DOWNLOAD_PATH" "$ASDF_INSTALL_PATH"
-
-# asdf keeps the download directory after a failure.
-trap 'rm -f "$ASDF_DOWNLOAD_PATH/$TOOL_NAME"' EXIT
 install_version "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH" "$ASDF_INSTALL_PATH"
 trap - EXIT

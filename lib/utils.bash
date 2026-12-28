@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Shared by the scripts in bin/. Has to run on the bash 3.2 and BSD tools that macOS ships.
+# Shared by the scripts in bin/. Has to run on the bash 3.2 and BSD tools that macOS ships, and without
+# <<< and <<, for which bash before 5.1 has to write a temporary file.
 
 set -euo pipefail
 
@@ -46,16 +47,15 @@ fail() {
 # version_at_least 2.13.1 2.10.0: compares numbers, so 2.13 is newer than 2.9. Ignores a suffix
 # like -beta.
 version_at_least() {
-  local major minor patch min_major min_minor min_patch
-  IFS=. read -r major minor patch <<< "${1%%-*}"
-  IFS=. read -r min_major min_minor min_patch <<< "${2%%-*}"
-  if [ "$major" -ne "$min_major" ]; then
-    [ "$major" -gt "$min_major" ]
-  elif [ "${minor:-0}" -ne "${min_minor:-0}" ]; then
-    [ "${minor:-0}" -gt "${min_minor:-0}" ]
-  else
-    [ "${patch:-0}" -ge "${min_patch:-0}" ]
-  fi
+  local IFS=. i
+  # shellcheck disable=SC2206 # This splits the versions at the dots.
+  local -a version=(${1%%-*}) minimum=(${2%%-*})
+  for i in 0 1 2; do
+    if [ "${version[i]:-0}" -ne "${minimum[i]:-0}" ]; then
+      [ "${version[i]:-0}" -gt "${minimum[i]:-0}" ]
+      return
+    fi
+  done
 }
 
 # Oldest first, and a pre-release before its release: 1.2, 1.2.3-rc1, 1.2.3, 1.10.0.
@@ -83,7 +83,9 @@ latest_published_version() {
 list_all_versions() {
   local tags versions latest
   # In /, because git fails in a directory with a broken .git file.
-  tags="$(cd / && GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "$GH_REPO")" ||
+  # The limits stop git when the server is silent for 30 seconds.
+  tags="$(cd / && GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=30 \
+    git ls-remote --tags --refs "$GH_REPO")" ||
     fail "Could not list the versions in $GH_REPO"
   versions="$(printf '%s\n' "$tags" | sed 's|^.*refs/tags/v||' | grep -E "$VERSION_PATTERN" |
     grep -vxF "$UNAVAILABLE_VERSIONS" | sort_versions)" ||
@@ -101,11 +103,11 @@ list_versions() {
   local versions version
   detect_platform
   versions="$(list_all_versions)" || exit 1
-  while read -r version; do
+  for version in $versions; do
     if [ "$OS $ARCH" != "linux arm64" ] || asset_name "$version" "$OS" "$ARCH" > /dev/null; then
       printf '%s\n' "$version"
     fi
-  done <<< "$versions"
+  done
 }
 
 # The newest version that isn't a pre-release and matches the query, in whole parts: "2.1" finds 2.1.0
@@ -119,12 +121,12 @@ latest_stable_version() {
   query="${query#v}"
   query="${query%.}"
   versions="$(list_versions)" || exit 1
-  while read -r version; do
+  for version in $versions; do
     case "$version." in
       *-*) ;;
       "${query:+$query.}"*) latest="$version" ;;
     esac
-  done <<< "$versions"
+  done
   [ -n "$latest" ] || fail "No stable version matches '$query'"
   printf '%s\n' "$latest"
 }
@@ -239,14 +241,14 @@ download() {
   local status
   # Some versions of curl exit with 0 after they give up on a 429, so look at the HTTP status, too.
   status="$(curl "${CURL_OPTS[@]}" --location --write-out '%{http_code}' --output "$2" "$1")" &&
-    [ "$status" = 200 ] && [ -s "$2" ] || fail "Could not download $1"
+    [[ $status == 2* ]] && [ -s "$2" ] || fail "Could not download $1"
 }
 
 # Downloads the executable to <dir>/hadolint. The caller cleans up after a failure.
 download_release() {
   local version="$1" dir="$2" url checksums
   url="$GH_REPO/releases/download/v$version"
-  if grep -qxF "$version" <<< "$UNAVAILABLE_VERSIONS"; then
+  if printf '%s\n' "$UNAVAILABLE_VERSIONS" | grep -xF "$version" > /dev/null; then
     fail "Upstream has a tag for $TOOL_NAME $version, but never published any files for it"
   fi
   choose_asset "$version"
@@ -292,7 +294,7 @@ warn_unrunnable() {
   info "WARNING: $TOOL_NAME $version is installed, but doesn't run on this machine (exit status $status). $advice" >&2
 }
 
-# Installs the executable from the download directory. The caller removes it from there on failure.
+# Installs the executable from the download directory. The caller cleans up after a failure.
 install_version() {
   local version="$1" executable="$2/$TOOL_NAME" bin_dir="$3/bin" output status=0
   [ -f "$executable" ] || fail "There is no downloaded $TOOL_NAME in $2"
@@ -307,7 +309,6 @@ install_version() {
   fi
 
   if ! mkdir -p "$bin_dir" || ! cp "$executable" "$bin_dir/$TOOL_NAME"; then
-    rm -f "$bin_dir/$TOOL_NAME" || true
     fail "Could not install $TOOL_NAME $version in $bin_dir"
   fi
   info "Installed $TOOL_NAME $version"

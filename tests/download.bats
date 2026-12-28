@@ -165,6 +165,13 @@ EOF
   is_empty_dir "$ASDF_DOWNLOAD_PATH"
 }
 
+@test "any 2xx status is a success" {
+  publish 2.10.0 hadolint-Linux-x86_64
+  # Some proxies answer with 203.
+  FAKE_STATUS=203 ASDF_INSTALL_VERSION=2.10.0 plugin download
+  succeeds
+}
+
 @test "an empty download fails, also when curl reports success" {
   # 2.10.0 has no checksum that could find this.
   mkdir -p "$FAKE_RELEASES/v2.10.0"

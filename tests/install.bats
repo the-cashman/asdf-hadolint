@@ -91,10 +91,14 @@ explains() {
   fails_with "Could not install hadolint 2.18.0"
 }
 
-@test "install removes only its own file when it fails" {
-  downloaded 'echo "Usage: hadolint"'
-  mkdir -p "$ASDF_INSTALL_PATH/bin" "$BATS_TEST_TMPDIR/path"
-  touch "$ASDF_INSTALL_PATH/bin/other"
+@test "a failed install removes the install directory" {
+  # asdf creates it before it runs the plugin.
+  mkdir -p "$ASDF_INSTALL_PATH" "$BATS_TEST_TMPDIR/path"
+  downloaded 'exit 1'
+  ASDF_INSTALL_VERSION=2.18.0 plugin install
+  fails_with "The downloaded file isn't hadolint"
+  [ ! -e "$ASDF_INSTALL_PATH" ]
+
   # A cp that stops half way.
   cat > "$BATS_TEST_TMPDIR/path/cp" << 'EOF'
 #!/bin/sh
@@ -102,17 +106,31 @@ echo half > "$2"
 exit 1
 EOF
   chmod +x "$BATS_TEST_TMPDIR/path/cp"
+  mkdir -p "$ASDF_INSTALL_PATH"
+  downloaded 'echo "Usage: hadolint"'
   PATH="$BATS_TEST_TMPDIR/path:$PATH" ASDF_INSTALL_VERSION=2.18.0 plugin install
   fails_with "Could not install hadolint 2.18.0"
-  [ "$(ls -A "$ASDF_INSTALL_PATH/bin")" = "other" ]
+  [ ! -e "$ASDF_INSTALL_PATH" ]
+
+  mkdir -p "$ASDF_INSTALL_PATH"
+  ASDF_INSTALL_TYPE=ref ASDF_INSTALL_VERSION=main plugin install
+  fails_with "Can only install released versions, not a ref"
+  [ ! -e "$ASDF_INSTALL_PATH" ]
 }
 
-@test "install refuses empty paths" {
+@test "install refuses empty paths, and removes nothing then" {
   downloaded 'echo "Usage: hadolint"'
+  mkdir -p "$ASDF_INSTALL_PATH"
+  # The real rm must never see an empty path, so replace it.
+  mkdir "$BATS_TEST_TMPDIR/path"
+  printf '#!/bin/sh\necho "$@" >> "%s"\n' "$BATS_TEST_TMPDIR/rm.log" > "$BATS_TEST_TMPDIR/path/rm"
+  chmod +x "$BATS_TEST_TMPDIR/path/rm"
+  PATH="$BATS_TEST_TMPDIR/path:$PATH"
   ASDF_INSTALL_PATH="" ASDF_INSTALL_VERSION=2.18.0 plugin install
   fails_with "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
   ASDF_DOWNLOAD_PATH="" ASDF_INSTALL_VERSION=2.18.0 plugin install
   fails_with "ASDF_DOWNLOAD_PATH or ASDF_INSTALL_PATH is empty"
+  [ ! -e "$BATS_TEST_TMPDIR/rm.log" ]
 }
 
 @test "install only accepts released versions" {

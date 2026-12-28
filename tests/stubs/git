@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Answers "git ls-remote" with the contents of FAKE_TAGS, or fails when that file doesn't exist.
 
+if [ "${GIT_HTTP_LOW_SPEED_LIMIT:-0}" -lt 1 ] || [ "${GIT_HTTP_LOW_SPEED_TIME:-0}" -lt 1 ]; then
+  echo "git without a limit for silent servers" >&2
+  exit 2
+fi
 if [ "$*" != "ls-remote --tags --refs https://github.com/hadolint/hadolint" ]; then
   echo "unexpected: git $*" >&2
   exit 2

@@ -86,6 +86,12 @@ has_version() {
   succeeds
 }
 
+@test "the plugin's scripts have no here-documents" {
+  # bash before 5.1 needs a temporary file for them, which fails in a read-only container.
+  run grep -n '^[^#]*<<' "$PLUGIN_DIR"/bin/* "$PLUGIN_DIR/lib/utils.bash"
+  [ "$status" -eq 1 ]
+}
+
 @test "list-all ignores GREP_OPTIONS" {
   # Only Apple's grep still reads it.
   GREP_OPTIONS="--color=always" plugin list-all

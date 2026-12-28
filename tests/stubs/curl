@@ -2,7 +2,7 @@
 # Serves hadolint's releases from FAKE_RELEASES/<tag>/<file>, and logs each URL in CURL_LOG.
 # FAKE_LATEST is the version that releases/latest leads to. The API lists the files in FAKE_RELEASES.
 # A file called <file>.broken stands for a download that stops half way, and <file>.refused for one that
-# curl gives up on with status 0.
+# curl gives up on with status 0. FAKE_STATUS is the HTTP status of the others.
 
 output=""
 options=" $* "
@@ -58,7 +58,7 @@ case "$url" in
     fi
     [ -f "$file" ] || exit 22
     cp "$file" "$output"
-    printf 200
+    printf '%s' "${FAKE_STATUS:-200}"
     ;;
   "https://api.github.com/repos/hadolint/hadolint/releases?per_page=100&page=1")
     cd "$FAKE_RELEASES" || exit 22
