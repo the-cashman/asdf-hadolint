@@ -6,10 +6,11 @@ set -euo pipefail
 GH_REPO="https://github.com/hadolint/hadolint"
 TOOL_NAME="hadolint"
 
-# --proto keeps redirects on https. The limits stop a connection that hangs, so that it is retried,
-# and stop retrying after a minute.
+# --proto keeps redirects on https. The limits stop a connection that hangs, but not within two
+# minutes, because a company's proxy can be silent for a while when it scans a file. After one minute,
+# nothing is tried again.
 CURL_OPTS=(--fail --silent --show-error --proto "=https" --connect-timeout 20
-  --speed-limit 1 --speed-time 30 --retry 3 --retry-max-time 60)
+  --speed-limit 1 --speed-time 120 --retry 3 --retry-max-time 60)
 
 # Apple's grep reads options from this variable. Colors would end up in the version numbers.
 unset GREP_OPTIONS
@@ -255,11 +256,10 @@ check_install_request() {
 
 # download <url> <file>
 download() {
-  rm -f "$2"
-  # Some versions of curl exit with 0 after they give up on a 429, so look at the file as well.
-  if ! curl "${CURL_OPTS[@]}" --location --output "$2" "$1" || [ ! -s "$2" ]; then
-    fail "Could not download $1"
-  fi
+  local status
+  # Some versions of curl exit with 0 after they give up on a 429, so look at the HTTP status, too.
+  status="$(curl "${CURL_OPTS[@]}" --location --write-out '%{http_code}' --output "$2" "$1")" &&
+    [ "$status" = 200 ] && [ -s "$2" ] || fail "Could not download $1"
 }
 
 # Downloads the executable to <dir>/hadolint. The caller cleans up after a failure.

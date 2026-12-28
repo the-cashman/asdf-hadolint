@@ -46,15 +46,19 @@ case "$url" in
     printf '%s' "$repo/releases/tag/v$FAKE_LATEST"
     ;;
   "$repo/releases/download/"*)
-    require --location --retry-max-time
+    require --location --retry-max-time "%{http_code}"
     file="$FAKE_RELEASES/${url#"$repo/releases/download/"}"
     if [ -f "$file.broken" ]; then
       cp "$file.broken" "$output"
       exit 18
     fi
-    [ ! -f "$file.refused" ] || exit 0
+    if [ -f "$file.refused" ]; then
+      printf 429
+      exit 0
+    fi
     [ -f "$file" ] || exit 22
     cp "$file" "$output"
+    printf 200
     ;;
   "https://api.github.com/repos/hadolint/hadolint/releases?per_page=100&page=1")
     cd "$FAKE_RELEASES" || exit 22
