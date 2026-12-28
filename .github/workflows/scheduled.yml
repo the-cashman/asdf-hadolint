@@ -1,0 +1,17 @@
+name: Scheduled
+
+# Runs the tests every day, because upstream can change its releases at any time.
+#
+# This is separate from test.yml because GitHub disables a workflow that has a schedule after 60 days
+# without activity in the repository. Pull requests would then no longer be tested either.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
