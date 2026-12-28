@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Leave time for a bad release to be noticed.
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns:
