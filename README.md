@@ -41,12 +41,14 @@ The plugin needs `bash`, `curl`, `git`, and `sha256sum` or `shasum`. macOS has a
 On Linux arm64, `asdf list all` and `latest` only offer the versions with a build for it. On a Mac they
 offer all versions, also the ones that don't run there.
 
+The plugin tries each executable. If it doesn't run on your machine, the plugin prints a warning and
+installs it anyway, so that `asdf install` still works for a `.tool-versions` file that you share with
+other machines. To run hadolint on a Mac, use 2.13.1 or newer.
+
 The gaps are in what upstream published:
 
 - macOS stops most of the builds from 1.2.3 to 2.12.0 as soon as they start, because they are packed
-  with UPX. This was tested on macOS 15, 26 and 27. The plugin installs them with a warning, so
-  `asdf install` still works on a Mac when a `.tool-versions` file for other machines has one of them.
-  To run hadolint on a Mac, use 2.13.1 or newer.
+  with UPX. This was tested on macOS 15, 26 and 27.
 - The Intel build of 2.15.0 is really the one for Apple Silicon.
 - Since 2.15.0, upstream's macOS builds are made for macOS 15 or newer. In 2.13.1 and 2.14.0 it was
   macOS 14 for Apple Silicon and macOS 13 for Intel. macOS 14 and older weren't tested.
@@ -55,7 +57,8 @@ The gaps are in what upstream published:
 
 All downloads use HTTPS and come from hadolint's releases on GitHub. The plugin compares them with the
 SHA-256 checksums that upstream publishes for 2.11.0 and newer, and stops when they differ. Older
-versions have no checksums, and the plugin says so when it installs one.
+versions have no checksums, and the plugin says so when it installs one. A file that isn't an
+executable, or isn't hadolint, is never installed.
 
 A checksum from the same release protects against a damaged download, not against a compromised
 release.

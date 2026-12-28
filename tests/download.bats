@@ -54,11 +54,6 @@ refuses() {
   downloads 2.18.0 hadolint-macos-x86_64
 }
 
-@test "macOS on Intel refuses 2.15.0, whose Intel build is for Apple Silicon" {
-  FAKE_OS=Darwin
-  refuses 2.15.0 "can't run on an Intel Mac"
-}
-
 @test "macOS on Apple Silicon" {
   export FAKE_OS=Darwin FAKE_ARCH=arm64
   downloads 2.13.1 hadolint-macos-arm64
@@ -72,36 +67,11 @@ refuses() {
   downloads 2.15.0 hadolint-macos-arm64
 }
 
-# choose_asset <version> <true|false>: the asset for Apple Silicon with or without Rosetta 2.
-choose_asset() {
-  # shellcheck disable=SC2016
-  FAKE_OS=Darwin FAKE_ARCH=arm64 run --separate-stderr /bin/bash -c '
-    source "$1/lib/utils.bash"
-    with_rosetta="$3"
-    rosetta_works() { "$with_rosetta"; }
-    choose_asset "$2"
-    echo "$ASSET"' bash "$PLUGIN_DIR" "$1" "$2"
-}
-
-@test "macOS on Apple Silicon falls back to the Intel build when there is no other" {
-  choose_asset 2.12.0 true
-  succeeds
-  mentions "has no build for Apple Silicon. Using the Intel build"
-  [ "${lines[1]}" = "hadolint-Darwin-x86_64" ]
-  choose_asset 1.1 true
-  [ "${lines[1]}" = "hadolint_darwin_amd64" ]
-}
-
-@test "macOS on Apple Silicon without Rosetta 2 explains what to do" {
-  choose_asset 2.12.0 false
-  fails_with "softwareupdate --install-rosetta"
-}
-
-@test "Rosetta 2 is not found on Linux" {
-  if [ -x /usr/bin/sw_vers ]; then
-    skip "this is a Mac"
-  fi
-  FAKE_OS=Darwin FAKE_ARCH=arm64 refuses 2.12.0 "softwareupdate --install-rosetta"
+@test "macOS on Apple Silicon gets the Intel build when there is no other" {
+  export FAKE_OS=Darwin FAKE_ARCH=arm64
+  downloads 1.1 hadolint_darwin_amd64
+  downloads 2.12.1-beta hadolint-Darwin-x86_64
+  mentions "has no build for Apple Silicon. Using the Intel build, which needs Rosetta 2"
 }
 
 @test "other platforms are refused" {

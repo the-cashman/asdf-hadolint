@@ -68,14 +68,12 @@ for version in "$@"; do
     esac
   fi
 
-  # hadolint exits with 1 when it has something to report, and with 128 or more when it is stopped.
-  status=0
-  findings="$(ASDF_HADOLINT_VERSION="$version" hadolint Dockerfile 2>&1)" || status=$?
-  printf 'exit status %s\n' "$status"
+  # hadolint exits with 1 when it has something to report.
+  findings="$(ASDF_HADOLINT_VERSION="$version" hadolint Dockerfile 2>&1)" || true
   case "$runs $findings" in
     yes*DL3006*) ;;
     yes*) failure "$version doesn't lint: $findings" ;;
-    *) [ "$status" -ge 128 ] || failure "$version runs, but shouldn't" ;;
+    no*DL3006*) failure "$version runs, but shouldn't" ;;
   esac
   case "$runs $(cat output)" in
     yes*WARNING*) failure "$version was installed with a warning" ;;

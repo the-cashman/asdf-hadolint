@@ -156,10 +156,6 @@ asset_name() {
   local version="$1" os="$2" arch="$3"
 
   if version_at_least "$version" 2.13.1; then
-    # The file of this name in 2.15.0 is a copy of the arm64 build.
-    if [ "$version $os $arch" = "2.15.0 macos x86_64" ]; then
-      return 1
-    fi
     printf 'hadolint-%s-%s\n' "$os" "$arch"
     return
   fi
@@ -192,32 +188,16 @@ checksum_name() {
   fi
 }
 
-# With the full path, because GNU coreutils has another arch command.
-rosetta_works() {
-  /usr/bin/arch -x86_64 /usr/bin/true 2> /dev/null
-}
-
-# Sets ASSET to the file to download for this machine, or explains why there is none.
+# Sets ASSET to the file to download for this machine.
 choose_asset() {
   local version="$1"
   detect_platform
   if ASSET="$(asset_name "$version" "$OS" "$ARCH")"; then
     return
   fi
-  case "$OS $ARCH" in
-    "macos arm64")
-      rosetta_works ||
-        fail "$TOOL_NAME $version has no build for Apple Silicon, and Rosetta 2, which could run the Intel build, isn't installed. Use 2.13.1 or newer, or run: softwareupdate --install-rosetta"
-      info "$TOOL_NAME $version has no build for Apple Silicon. Using the Intel build, with Rosetta 2."
-      ASSET="$(asset_name "$version" macos x86_64)"
-      ;;
-    "macos x86_64")
-      fail "$TOOL_NAME $version can't run on an Intel Mac: upstream published the Apple Silicon build under both names. Use 2.15.1 or newer."
-      ;;
-    *)
-      fail "$TOOL_NAME $version has no build for Linux on arm64. Use 2.10.0 or newer."
-      ;;
-  esac
+  [ "$OS" = macos ] || fail "$TOOL_NAME $version has no build for Linux on arm64. Use 2.10.0 or newer."
+  info "$TOOL_NAME $version has no build for Apple Silicon. Using the Intel build, which needs Rosetta 2."
+  ASSET="$(asset_name "$version" macos x86_64)"
 }
 
 # Reads stdin, so that the output never depends on a file name.
@@ -286,27 +266,44 @@ download_release() {
   chmod +x "$dir/$TOOL_NAME"
 }
 
+# Whether a file starts like an executable for Linux (ELF) or macOS (Mach-O, for one or more CPUs).
+is_executable() {
+  case "$(od -A n -t x1 -N 4 "$1" | tr -d ' \n')" in
+    7f454c46 | cffaedfe | cafebabe) ;;
+    *) return 1 ;;
+  esac
+}
+
+# With the full path, because GNU coreutils has another arch command.
+rosetta_works() {
+  /usr/bin/arch -x86_64 /usr/bin/true 2> /dev/null
+}
+
+# warn_unrunnable <version> <exit status>
+warn_unrunnable() {
+  local version="$1" status="$2" advice="Try another version."
+  detect_platform
+  if [ "$OS $ARCH" = "macos arm64" ] && ! version_at_least "$version" 2.13.1 && ! rosetta_works; then
+    advice="It needs Rosetta 2. Use 2.13.1 or newer, or run: softwareupdate --install-rosetta"
+  elif [ "$OS" = macos ] && [ "$status" -ge 128 ] &&
+    version_at_least "$version" 1.2.3 && ! version_at_least "$version" 2.12.1; then
+    advice="macOS stops most of upstream's builds from 1.2.3 to 2.12.0, because they are packed with UPX. Use 2.13.1 or newer."
+  fi
+  info "WARNING: $TOOL_NAME $version is installed, but doesn't run on this machine (exit status $status). $advice" >&2
+}
+
 # Installs the executable from the download directory. The caller removes it from there on failure.
 install_version() {
   local version="$1" executable="$2/$TOOL_NAME" bin_dir="$3/bin" output status=0
-  [ -x "$executable" ] || fail "There is no downloaded $TOOL_NAME in $2"
+  [ -f "$executable" ] || fail "There is no downloaded $TOOL_NAME in $2"
 
   # Don't use --version here: 1.1 doesn't have it, and some versions print the wrong number.
+  # An empty file or a script can end with status 0, too, because bash runs it.
   output="$("$executable" --help 2>&1 < /dev/null)" || status=$?
-  # From 128 on, a signal ended it. macOS does that to most builds from 1.2.3 to 2.12.0. Install them
-  # anyway: a .tool-versions with one of them must not fail on a Mac that doesn't need hadolint.
-  if [ "$status" -ge 128 ] && [ "$(uname -s)" = Darwin ] &&
-    version_at_least "$version" 1.2.3 && ! version_at_least "$version" 2.12.1; then
-    info "WARNING: $TOOL_NAME $version will not run on this Mac. macOS stops most of upstream's builds from 1.2.3 to 2.12.0, because they are packed with UPX. Installing it anyway. To run $TOOL_NAME here, use 2.13.1 or newer." >&2
-  elif [ "$status" -ne 0 ]; then
-    [ -z "$output" ] || printf '%s\n' "$output" >&2
-    fail "Upstream's build of $TOOL_NAME $version doesn't run on this machine (exit status $status)"
+  if [ "$status" -eq 0 ]; then
+    [ "${output#*Usage: "$TOOL_NAME"}" != "$output" ] || fail "The downloaded file isn't $TOOL_NAME"
   else
-    # bash runs a file that isn't an executable as a script, and that can end with status 0.
-    case "$output" in
-      *"Usage: $TOOL_NAME"*) ;;
-      *) fail "The downloaded file isn't $TOOL_NAME" ;;
-    esac
+    is_executable "$executable" || fail "The downloaded file isn't $TOOL_NAME"
   fi
 
   if ! mkdir -p "$bin_dir" || ! cp "$executable" "$bin_dir/$TOOL_NAME"; then
@@ -314,4 +311,10 @@ install_version() {
     fail "Could not install $TOOL_NAME $version in $bin_dir"
   fi
   info "Installed $TOOL_NAME $version"
+
+  # Only a warning, because "asdf install" has to work for a .tool-versions that other machines share.
+  if [ "$status" -ne 0 ]; then
+    [ -z "$output" ] || printf '%s\n' "$output" >&2
+    warn_unrunnable "$version" "$status"
+  fi
 }

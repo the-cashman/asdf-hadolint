@@ -18,52 +18,64 @@ downloaded() {
   [ "$("$ASDF_INSTALL_PATH/bin/hadolint" Dockerfile)" = "Usage: hadolint Dockerfile" ]
 }
 
-@test "install refuses an executable that doesn't run" {
-  downloaded 'echo "wrong CPU" >&2; exit 126'
-  ASDF_INSTALL_VERSION=2.18.0 plugin install
-  fails_with "doesn't run on this machine (exit status 126)"
-  fails_with "wrong CPU"
-  [ ! -e "$ASDF_INSTALL_PATH" ]
-  is_empty_dir "$ASDF_DOWNLOAD_PATH"
-}
-
-@test "install refuses a file that only looks like an executable" {
-  # bash runs both as a script that succeeds.
-  for content in "" "exit 0"; do
+@test "install refuses a file that isn't an executable" {
+  # bash runs these as scripts, and some of them succeed.
+  for content in "" "exit 0" "exit 3" "<html></html>"; do
     downloaded ""
     printf '%s' "$content" > "$ASDF_DOWNLOAD_PATH/hadolint"
     ASDF_INSTALL_VERSION=2.10.0 plugin install
     fails_with "The downloaded file isn't hadolint"
     [ ! -e "$ASDF_INSTALL_PATH" ]
+    is_empty_dir "$ASDF_DOWNLOAD_PATH"
   done
 }
 
-@test "install only warns about the builds that macOS is known to stop" {
-  export FAKE_OS=Darwin FAKE_ARCH=arm64
-  for version in 1.2.3 2.12.0; do
+@test "install only warns about an executable that doesn't run" {
+  # The first bytes of an executable for Linux and for macOS, and nothing that could run.
+  for magic in '\0177ELF' '\0317\0372\0355\0376' '\0312\0376\0272\0276'; do
     rm -rf "$ASDF_INSTALL_PATH"
-    downloaded 'kill -SEGV $$'
-    ASDF_INSTALL_VERSION="$version" plugin install
+    downloaded ""
+    printf '%b\0\0\n' "$magic" > "$ASDF_DOWNLOAD_PATH/hadolint"
+    ASDF_INSTALL_VERSION=2.12.0 plugin install
     succeeds
-    warns "WARNING: hadolint $version will not run on this Mac"
+    warns "WARNING: hadolint 2.12.0 is installed, but doesn't run on this machine (exit status 1"
     [ -x "$ASDF_INSTALL_PATH/bin/hadolint" ]
   done
 }
 
-# refuses <system> <version> <shell command> <its exit status>
-refuses() {
-  downloaded "$3"
-  FAKE_OS="$1" ASDF_INSTALL_VERSION="$2" plugin install
-  fails_with "doesn't run on this machine (exit status $4)"
-  [ ! -e "$ASDF_INSTALL_PATH" ]
+# explains <system> <version> <exit status> <Rosetta 2: true|false> <text>
+explains() {
+  # shellcheck disable=SC2016
+  FAKE_OS="$1" FAKE_ARCH=arm64 run --separate-stderr /bin/bash -c '
+    source "$1/lib/utils.bash"
+    with_rosetta="$4"
+    rosetta_works() { "$with_rosetta"; }
+    warn_unrunnable "$2" "$3"' bash "$PLUGIN_DIR" "$2" "$3" "$4"
+  succeeds
+  warns "$5"
 }
 
-@test "install fails when anything else doesn't run" {
-  refuses Darwin 1.2.2 'kill -KILL $$' 137
-  refuses Darwin 2.12.1-beta 'kill -KILL $$' 137
-  refuses Darwin 2.18.0 'kill -KILL $$' 137
-  refuses Darwin 2.12.0 'exit 126' 126
-  refuses Linux 2.12.0 'kill -KILL $$' 137
+@test "the warning gives the reason when it is known" {
+  explains Darwin 1.1 126 false "It needs Rosetta 2. Use 2.13.1 or newer"
+  explains Darwin 2.12.0 126 false "It needs Rosetta 2. Use 2.13.1 or newer"
+  explains Darwin 1.2.3 137 true "packed with UPX. Use 2.13.1 or newer"
+  explains Darwin 2.12.0 139 true "packed with UPX. Use 2.13.1 or newer"
+  explains Darwin 2.12.0 126 true "(exit status 126). Try another version"
+  explains Darwin 1.2.2 137 true "Try another version"
+  explains Darwin 2.12.1-beta 137 true "Try another version"
+  explains Darwin 2.18.0 126 false "Try another version"
+  explains Linux 1.2.3 139 false "Try another version"
+}
+
+@test "Rosetta 2 is not found on Linux" {
+  if [ -x /usr/bin/sw_vers ]; then
+    skip "this is a Mac"
+  fi
+  downloaded ""
+  printf '\177ELF\0\n' > "$ASDF_DOWNLOAD_PATH/hadolint"
+  FAKE_OS=Darwin FAKE_ARCH=arm64 ASDF_INSTALL_VERSION=2.12.0 plugin install
+  succeeds
+  warns "It needs Rosetta 2"
 }
 
 @test "install fails without a download" {
