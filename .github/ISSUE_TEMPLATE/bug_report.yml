@@ -1,0 +1,38 @@
+name: Bug report
+description: Something about installing or finding hadolint with this plugin doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Problems with hadolint itself, such as a wrong finding, belong in
+        [hadolint's issues](https://github.com/hadolint/hadolint/issues).
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and complete output
+      placeholder: |
+        $ asdf install hadolint latest
+        ...
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      description: The output of `uname -sm`, and the version of macOS or the Linux distribution
+      placeholder: Darwin arm64, macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: manager
+    attributes:
+      label: Version of asdf or mise
+      placeholder: asdf 0.20.3
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
