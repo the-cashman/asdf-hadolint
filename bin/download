@@ -10,7 +10,9 @@ source "$plugin_dir/lib/utils.bash"
 check_install_request "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH"
 mkdir -p "$ASDF_DOWNLOAD_PATH"
 
-# Leave nothing behind unless the download is complete and verified.
-trap 'rm -f "$ASDF_DOWNLOAD_PATH/$TOOL_NAME" "$ASDF_DOWNLOAD_PATH/checksums"' EXIT
-download_release "$ASDF_INSTALL_VERSION" "$ASDF_DOWNLOAD_PATH"
-trap - EXIT
+# Work in a new directory, because "asdf install" may run twice at the same time. Put the file in place
+# only when it is complete and verified.
+work_dir="$(mktemp -d "$ASDF_DOWNLOAD_PATH/tmp.XXXXXX")"
+trap 'rm -rf "$work_dir"' EXIT
+download_release "$ASDF_INSTALL_VERSION" "$work_dir"
+mv -f "$work_dir/$TOOL_NAME" "$ASDF_DOWNLOAD_PATH/$TOOL_NAME"

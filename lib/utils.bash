@@ -8,10 +8,9 @@ GH_REPO="https://github.com/hadolint/hadolint"
 TOOL_NAME="hadolint"
 
 # --proto keeps redirects on https. The limits stop a connection that hangs, but not within two
-# minutes, because a company's proxy can be silent for a while when it scans a file. After one minute,
-# nothing is tried again.
+# minutes, because a company's proxy can be silent for a while when it scans a file.
 CURL_OPTS=(--fail --silent --show-error --proto "=https" --connect-timeout 20
-  --speed-limit 1 --speed-time 120 --retry 3 --retry-max-time 60)
+  --speed-limit 1 --speed-time 120)
 
 # Apple's grep reads options from this variable. Colors would end up in the version numbers.
 unset GREP_OPTIONS
@@ -71,7 +70,7 @@ sort_versions() {
 # It is only needed to leave out unpublished versions, so don't wait long for it.
 latest_published_version() {
   local url
-  url="$(curl "${CURL_OPTS[@]}" --retry 0 --max-time 10 --no-location --head --output /dev/null \
+  url="$(curl "${CURL_OPTS[@]}" --max-time 10 --no-location --head --output /dev/null \
     --write-out '%{redirect_url}' "$GH_REPO/releases/latest" 2> /dev/null)" || return 1
   case "$url" in
     */releases/tag/v*) printf '%s\n' "${url##*/tag/v}" ;;
@@ -202,7 +201,7 @@ choose_asset() {
   ASSET="$(asset_name "$version" macos x86_64)"
 }
 
-# Reads stdin, so that the output never depends on a file name.
+# Reads stdin, so that the output never depends on a file name. Prints "<sha256>  -".
 sha256() {
   if command -v sha256sum > /dev/null; then
     sha256sum
@@ -210,15 +209,21 @@ sha256() {
     shasum -a 256
   else
     fail "Need sha256sum or shasum to verify the download"
-  fi | awk '{ print $1 }'
+  fi
 }
 
+# Without awk, which some base images don't have.
 verify_checksum() {
-  local file="$1" asset="$2" checksums="$3" expected actual
-  # The lines are "<sha256> *<asset>".
-  expected="$(awk -v asset="$asset" '$2 == asset || $2 == "*" asset { print $1 }' "$checksums")"
+  local file="$1" asset="$2" checksums="$3" sum name expected="" actual
+  # The lines are "<sha256> *<asset>". The last one may have no newline.
+  while read -r sum name || [ -n "$sum" ]; do
+    if [ "${name#\*}" = "$asset" ]; then
+      expected="$sum"
+    fi
+  done < "$checksums"
   [ -n "$expected" ] || fail "Upstream's checksum file doesn't list $asset"
   actual="$(sha256 < "$file")"
+  actual="${actual%% *}"
   [ "$actual" = "$expected" ] ||
     fail "Checksum mismatch for $asset: expected $expected, got $actual"
   info "Checksum verified"
@@ -239,7 +244,7 @@ check_install_request() {
 # download <url> <file>
 download() {
   local status
-  # Some versions of curl exit with 0 after they give up on a 429, so look at the HTTP status, too.
+  # --fail only stops at a status from 400 on.
   status="$(curl "${CURL_OPTS[@]}" --location --write-out '%{http_code}' --output "$2" "$1")" &&
     [[ $status == 2* ]] && [ -s "$2" ] || fail "Could not download $1"
 }
@@ -260,7 +265,6 @@ download_release() {
   if [ -n "$checksums" ]; then
     download "$url/$checksums" "$dir/checksums"
     verify_checksum "$dir/$TOOL_NAME" "$ASSET" "$dir/checksums"
-    rm "$dir/checksums"
   else
     info "Upstream published no checksum for $TOOL_NAME $version: not verified"
   fi
@@ -270,8 +274,10 @@ download_release() {
 
 # Whether a file starts like an executable for Linux (ELF) or macOS (Mach-O, for one or more CPUs).
 is_executable() {
-  case "$(od -A n -t x1 -N 4 "$1" | tr -d ' \n')" in
-    7f454c46 | cffaedfe | cafebabe) ;;
+  # shellcheck disable=SC2046 # The number of spaces between the bytes depends on od.
+  set -- $(od -A n -t x1 -N 4 "$1")
+  case "$*" in
+    "7f 45 4c 46" | "cf fa ed fe" | "ca fe ba be") ;;
     *) return 1 ;;
   esac
 }

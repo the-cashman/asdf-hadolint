@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Serves hadolint's releases from FAKE_RELEASES/<tag>/<file>, and logs each URL in CURL_LOG.
 # FAKE_LATEST is the version that releases/latest leads to. The API lists the files in FAKE_RELEASES.
-# A file called <file>.broken stands for a download that stops half way, and <file>.refused for one that
-# curl gives up on with status 0. FAKE_STATUS is the HTTP status of the others.
+# A file called <file>.broken stands for a download that stops half way. FAKE_STATUS is the HTTP status of
+# the others.
 
 output=""
 options=" $* "
@@ -25,7 +25,7 @@ while [ $# -gt 1 ]; do
       output="$2"
       shift
       ;;
-    --retry | --retry-max-time | --max-time | --connect-timeout | --speed-limit | --speed-time) shift ;;
+    --max-time | --connect-timeout | --speed-limit | --speed-time) shift ;;
     --proto | --write-out) shift ;;
     --fail | --silent | --show-error | --location | --no-location | --head) ;;
     *)
@@ -46,15 +46,11 @@ case "$url" in
     printf '%s' "$repo/releases/tag/v$FAKE_LATEST"
     ;;
   "$repo/releases/download/"*)
-    require --location --retry-max-time "%{http_code}"
+    require --location --speed-time "%{http_code}"
     file="$FAKE_RELEASES/${url#"$repo/releases/download/"}"
     if [ -f "$file.broken" ]; then
       cp "$file.broken" "$output"
       exit 18
-    fi
-    if [ -f "$file.refused" ]; then
-      printf 429
-      exit 0
     fi
     [ -f "$file" ] || exit 22
     cp "$file" "$output"

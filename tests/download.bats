@@ -90,6 +90,15 @@ refuses() {
   [ "$(ls -A "$ASDF_DOWNLOAD_PATH")" = "hadolint" ]
 }
 
+@test "a checksum file needs no newline at the end" {
+  publish 2.18.0 hadolint-linux-x86_64
+  printf '%s *hadolint-linux-x86_64' "$(sha256_of 2.18.0 hadolint-linux-x86_64)" \
+    > "$FAKE_RELEASES/v2.18.0/checksums.sha256"
+  ASDF_INSTALL_VERSION=2.18.0 plugin download
+  succeeds
+  mentions "Checksum verified"
+}
+
 @test "a .sha256 file for each asset is used from 2.11.0 to 2.14.0" {
   for version in 2.11.0 2.12.1-beta; do
     publish "$version" hadolint-Linux-x86_64
@@ -107,11 +116,11 @@ refuses() {
   mentions "Checksum verified"
 }
 
-@test "shasum is used where there is no sha256sum" {
+@test "shasum is used where there is no sha256sum, and awk isn't needed" {
   publish 2.18.0 hadolint-linux-x86_64
   publish 2.18.0 checksums.sha256 "$(printf '%064d *hadolint-linux-x86_64' 7)"
   mkdir "$BATS_TEST_TMPDIR/tools"
-  for tool in awk bash cat chmod cp dirname grep mkdir rm; do
+  for tool in bash cat chmod cp dirname grep mkdir mktemp mv rm; do
     ln -s "$(command -v "$tool")" "$BATS_TEST_TMPDIR/tools/$tool"
   done
   cat > "$BATS_TEST_TMPDIR/tools/shasum" << 'EOF'
@@ -172,7 +181,7 @@ EOF
   succeeds
 }
 
-@test "an empty download fails, also when curl reports success" {
+@test "an empty download or another status fails" {
   # 2.10.0 has no checksum that could find this.
   mkdir -p "$FAKE_RELEASES/v2.10.0"
   touch "$FAKE_RELEASES/v2.10.0/hadolint-Linux-x86_64"
@@ -180,12 +189,20 @@ EOF
   fails_with "Could not download"
   is_empty_dir "$ASDF_DOWNLOAD_PATH"
 
-  # Not even when there is a file from an earlier download.
-  touch "$FAKE_RELEASES/v2.10.0/hadolint-Linux-x86_64.refused"
-  echo old > "$ASDF_DOWNLOAD_PATH/hadolint"
-  ASDF_INSTALL_VERSION=2.10.0 plugin download
+  publish 2.10.0 hadolint-Linux-x86_64
+  FAKE_STATUS=304 ASDF_INSTALL_VERSION=2.10.0 plugin download
   fails_with "Could not download"
   is_empty_dir "$ASDF_DOWNLOAD_PATH"
+}
+
+@test "a failed download leaves the file of a parallel one alone" {
+  mkdir -p "$ASDF_DOWNLOAD_PATH"
+  echo complete > "$ASDF_DOWNLOAD_PATH/hadolint"
+  publish 2.18.0 hadolint-linux-x86_64.broken
+  ASDF_INSTALL_VERSION=2.18.0 plugin download
+  fails_with "Could not download"
+  [ "$(ls -A "$ASDF_DOWNLOAD_PATH")" = "hadolint" ]
+  [ "$(cat "$ASDF_DOWNLOAD_PATH/hadolint")" = "complete" ]
 }
 
 @test "versions that upstream never published are refused" {
